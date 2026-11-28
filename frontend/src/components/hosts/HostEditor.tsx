@@ -35,7 +35,8 @@ function blank(): Host {
     protocol: 'ssh',
     hostname: '',
     port: 22,
-    username: '',
+    // Most servers are set up with root first; it's easy to change.
+    username: 'root',
     viaHostId: '',
     authMethod: 'password',
     keyId: '',
@@ -91,7 +92,9 @@ export function HostEditor() {
       const cur = h.protocol || 'ssh'
       // Keep a custom port; swap the protocol's default for the new one.
       const port = h.port === DEFAULT_PORT[cur] || !h.port ? DEFAULT_PORT[p] : h.port
-      return { ...h, protocol: p, port, ...(p === 'ssh' ? { viaHostId: '' } : { authMethod: 'password' as AuthMethod }) }
+      // root is only the SSH default; RDP and VNC have their own.
+      const username = p !== 'ssh' && h.username === 'root' ? '' : p === 'ssh' && !h.username ? 'root' : h.username
+      return { ...h, protocol: p, port, username, ...(p === 'ssh' ? { viaHostId: '' } : { authMethod: 'password' as AuthMethod }) }
     })
   const viaHosts = hosts.filter((h) => isSSH(h) && h.id !== host.id)
   const viaMissing = !!host.viaHostId && !viaHosts.some((h) => h.id === host.viaHostId)

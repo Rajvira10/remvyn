@@ -9,10 +9,12 @@ import {
   PlusIcon,
   SearchIcon,
   ServerIcon,
+  ShieldCheckIcon,
+  ShieldQuestionIcon,
   TerminalIcon,
   Trash2Icon,
 } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { toast } from 'sonner'
 import { ConfirmDialog } from '@/components/common/ConfirmDialog'
 import { EmptyState } from '@/components/common/EmptyState'
@@ -31,10 +33,17 @@ import { Input } from '@/components/ui/input'
 import { Tooltip } from '@/components/ui/tooltip'
 import { api, errorCode, errorMessage } from '@/lib/api'
 import type { Group, Host } from '@/lib/types'
-import { relativeTime } from '@/lib/utils'
+import { cn, relativeTime } from '@/lib/utils'
 import { useSessions } from '@/stores/sessions'
 import { useUI } from '@/stores/ui'
 import { defaultPort, isSSH, useVault } from '@/stores/vault'
+
+/** The address a host's key is trusted under (host:port, as dialled). */
+function sshAddr(h: Host) {
+  const host = h.hostname.trim()
+  const port = h.port || 22
+  return host.includes(':') ? `[${host}]:${port}` : `${host}:${port}`
+}
 
 export function HostsPage() {
   const { hosts, groups, keys, loadHosts } = useVault()
@@ -46,21 +55,35 @@ export function HostsPage() {
   const [renamingGroup, setRenamingGroup] = useState<Group | null>(null)
   const [deletingGroup, setDeletingGroup] = useState<Group | null>(null)
 
+  const knownHosts = useVault((s) => s.knownHosts)
+  const [untrustedOnly, setUntrustedOnly] = useState(false)
+  useEffect(() => {
+    useVault.getState().loadKnownHosts().catch(() => {})
+  }, [])
+  // SSH hosts whose key hasn't been trusted yet, usually because you've never connected.
+  const untrusted = useMemo(() => {
+    const known = new Set(knownHosts.map((k) => k.host))
+    return new Set(hosts.filter((h) => isSSH(h) && !known.has(sshAddr(h))).map((h) => h.id))
+  }, [hosts, knownHosts])
   const q = query.trim().toLowerCase()
+  const narrowed = !!q || untrustedOnly
   const filtered = useMemo(
-    () => hosts.filter((h) => !q || `${h.label} ${h.hostname} ${h.username}`.toLowerCase().includes(q)),
-    [hosts, q],
+    () =>
+      hosts.filter(
+        (h) => (!untrustedOnly || untrusted.has(h.id)) && (!q || `${h.label} ${h.hostname} ${h.username}`.toLowerCase().includes(q)),
+      ),
+    [hosts, q, untrustedOnly, untrusted],
   )
   const sections = useMemo(() => {
     const out: { group: Group | null; hosts: Host[] }[] = []
     for (const g of groups) {
       const hs = filtered.filter((h) => h.groupId === g.id)
-      if (hs.length || !q) out.push({ group: g, hosts: hs })
+      if (hs.length || !narrowed) out.push({ group: g, hosts: hs })
     }
     const ungrouped = filtered.filter((h) => !h.groupId || !groups.some((g) => g.id === h.groupId))
     if (ungrouped.length) out.push({ group: null, hosts: ungrouped })
     return out
-  }, [filtered, groups, q])
+  }, [filtered, groups, narrowed])
 
   const importConfig = async (pick = false) => {
     try {
@@ -104,6 +127,21 @@ export function HostsPage() {
           <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
           <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search hosts" className="h-8 pl-8" />
         </div>
+        {(untrusted.size > 0 || untrustedOnly) && (
+          <Tooltip content="SSH hosts whose key you haven't trusted yet, usually because you've never connected to them">
+            <button
+              onClick={() => setUntrustedOnly((v) => !v)}
+              aria-pressed={untrustedOnly}
+              className={cn(
+                'flex h-8 shrink-0 items-center gap-1.5 rounded-md border px-2.5 text-xs transition-colors',
+                untrustedOnly ? 'border-warning/50 bg-warning/10 font-medium text-warning' : 'text-muted-foreground hover:bg-accent hover:text-foreground',
+              )}
+            >
+              <ShieldQuestionIcon className="size-3.5" /> Not trusted yet
+              <span className="tabular-nums opacity-80">{untrusted.size}</span>
+            </button>
+          </Tooltip>
+        )}
         <div className="ml-auto flex items-center gap-2">
           <Tooltip content="Import hosts and keys from ~/.ssh/config">
             <Button variant="ghost" size="sm" onClick={() => void importConfig()}>
@@ -130,7 +168,7 @@ export function HostsPage() {
             </div>
           </EmptyState>
         ) : filtered.length === 0 ? (
-          <EmptyState icon={SearchIcon} title="No matching hosts" />
+          <EmptyState icon={untrustedOnly && !q ? ShieldCheckIcon : SearchIcon} title={untrustedOnly && !q ? 'Every SSH host is trusted' : 'No matching hosts'} />
         ) : (
           <div className="flex flex-col gap-6">
             {sections.map(({ group, hosts: hs }) => (
