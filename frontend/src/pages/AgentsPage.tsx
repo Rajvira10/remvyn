@@ -67,7 +67,6 @@ export function AgentsPage() {
     <Tabs value={tab} onValueChange={setTab} className="h-full min-h-0">
       <div className="flex h-14 shrink-0 items-center gap-3 border-b px-5">
         <h1 className="text-[15px] font-semibold">AI agents</h1>
-        <span className="truncate text-xs text-muted-foreground">AI tools work on your servers through Remvyn and never see a key or password.</span>
       </div>
       <TabsList className="px-3">
         <TabsTrigger value="setup">Setup</TabsTrigger>
@@ -84,13 +83,9 @@ export function AgentsPage() {
             </div>
             <div className="min-w-0 flex-1">
               <div className="text-[13.5px] font-semibold">Allow AI agents</div>
-              <div className="mt-0.5 text-xs text-muted-foreground">
-                {enabled
-                  ? status?.running
-                    ? `${status.running} action${status.running === 1 ? '' : 's'} running.`
-                    : 'Agents can use the servers you open below.'
-                  : 'Off: agents get no access.'}
-              </div>
+              {enabled && !!status?.running && (
+                <div className="mt-0.5 text-xs text-muted-foreground">{`${status.running} action${status.running === 1 ? '' : 's'} running`}</div>
+              )}
             </div>
             <Switch checked={enabled} onCheckedChange={(on) => void setEnabled(on)} aria-label="Allow AI agents" />
           </section>
@@ -150,7 +145,7 @@ function ConnectSection() {
   const shown = showAll ? [...found, ...others] : found
 
   return (
-    <Section title="Connect your AI tools" description="Works with any MCP client. Remvyn needs to be open while the agent works.">
+    <Section title="Connect your AI tools">
       {clients === null ? (
         <div className="px-4 py-4 text-xs text-muted-foreground">Looking for AI tools…</div>
       ) : (
@@ -266,8 +261,8 @@ function KeysSection({ forwardToAI }: { forwardToAI: boolean }) {
   const sshConfig = `Host github.com\n  IdentityAgent "${sock}"`
   const env = `export SSH_AUTH_SOCK=${shellQuote(sock)}`
   return (
-    <Section title="SSH keys" description="Your keys never leave Remvyn, and you're asked each time one is used.">
-      <Field label="Agents can use forwarded keys" hint="On servers with key forwarding on, e.g. for git pull from a private repo.">
+    <Section title="SSH keys">
+      <Field label="Agents can use forwarded keys">
         <Switch
           checked={forwardToAI}
           aria-label="Agents can use forwarded keys"
@@ -281,7 +276,7 @@ function KeysSection({ forwardToAI }: { forwardToAI: boolean }) {
       </Field>
       {status?.supported && (
         <div>
-          <Field label="Apps on this computer can use my keys" hint="git, ssh and AI agents on this computer, e.g. to git push.">
+          <Field label="Apps on this computer can use my keys">
             <Switch checked={status.enabled} aria-label="Apps on this computer can use my keys" onCheckedChange={(on) => void toggleLocal(on)} />
           </Field>
           {status.enabled && status.listenError && (
@@ -323,9 +318,9 @@ function KeysSection({ forwardToAI }: { forwardToAI: boolean }) {
   )
 }
 
-const MODES: { v: AgentMode; label: string }[] = [
-  { v: 'ask', label: 'Ask first' },
-  { v: 'auto', label: 'Always allow' },
+const MODES: { v: AgentMode; label: string; hint: string }[] = [
+  { v: 'ask', label: 'Ask first', hint: 'You approve each action' },
+  { v: 'auto', label: 'Always allow', hint: 'Runs without asking' },
 ]
 
 function HostsSection({ hosts, modes, enabled }: { hosts: Host[]; modes: Record<string, AgentMode>; enabled: boolean }) {
@@ -354,12 +349,6 @@ function HostsSection({ hosts, modes, enabled }: { hosts: Host[]; modes: Record<
   return (
     <Section
       title="Servers"
-      description={
-        <>
-          Turn a server on to let agents use it. <span className="text-foreground">Ask first</span>: you approve each action.{' '}
-          <span className="text-foreground">Always allow</span>: no prompts.
-        </>
-      }
     >
       {hosts.length === 0 ? (
         <div className="px-4 py-6">
@@ -429,6 +418,7 @@ function HostsSection({ hosts, modes, enabled }: { hosts: Host[]; modes: Record<
                         key={m.v}
                         role="radio"
                         aria-checked={mode === m.v}
+                        title={m.hint}
                         onClick={() => mode !== m.v && void setMode(h.id, m.v)}
                         className={cn(
                           'rounded px-2.5 py-1 text-xs transition-colors',
@@ -478,7 +468,7 @@ function ActivityTab() {
   return (
     <>
       <div className="flex h-10 shrink-0 items-center justify-between gap-3 border-b px-5 text-xs text-muted-foreground">
-        <span>Everything agents did, newest first. Stored encrypted.</span>
+        <span>{log.length ? `${log.length} actions` : ''}</span>
         {log.length > 0 && (
           <Button variant="ghost" size="xs" onClick={() => setClearing(true)}>
             <Trash2Icon /> Clear

@@ -148,7 +148,7 @@ export function HostEditor() {
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>{existing ? 'Edit host' : 'New host'}</DialogTitle>
-          <DialogDescription>Credentials are encrypted and stored only on this device.</DialogDescription>
+          <DialogDescription className="sr-only">Connection details for this host.</DialogDescription>
         </DialogHeader>
         <div className="grid max-h-[65vh] grid-cols-6 gap-3 overflow-y-auto px-0.5 pb-1">
           <div className="col-span-6 grid grid-cols-3 gap-2" role="radiogroup" aria-label="Protocol">
@@ -157,16 +157,16 @@ export function HostEditor() {
                 key={p.v}
                 role="radio"
                 aria-checked={protocol === p.v}
+                title={p.hint}
                 onClick={() => setProtocol(p.v)}
                 className={cn(
-                  'flex flex-col items-center gap-0.5 rounded-md border py-1.5 transition-colors',
+                  'flex items-center justify-center rounded-md border py-2 transition-colors',
                   protocol === p.v ? 'border-primary bg-primary/10 text-foreground' : 'text-muted-foreground hover:bg-accent',
                 )}
               >
                 <span className="flex items-center gap-1.5 text-[13px] font-medium">
                   <p.icon className="size-3.5" /> {p.label}
                 </span>
-                <span className="text-[11px] text-muted-foreground">{p.hint}</span>
               </button>
             ))}
           </div>
@@ -210,11 +210,6 @@ export function HostEditor() {
             <Field
               label="Tunnel through"
               className="col-span-6"
-              hint={
-                host.viaHostId
-                  ? `The ${protocol.toUpperCase()} connection goes through this SSH server, so the desktop doesn't need to be reachable from here.`
-                  : 'Connect straight to the address, or pick an SSH server to tunnel through.'
-              }
             >
               <Select value={host.viaHostId || DIRECT} onValueChange={(v) => set({ viaHostId: v === DIRECT ? '' : v })}>
                 <SelectTrigger className="w-full">
@@ -256,23 +251,12 @@ export function HostEditor() {
             <Field
               label={protocol === 'vnc' ? 'VNC password' : 'Password'}
               className="col-span-6"
-              hint={
-                savedHidden
-                  ? 'A password is saved. Type to replace it, or leave blank to keep it.'
-                  : existing?.hasPassword && !passwordTouched
-                    ? 'This is the saved password. Edit it to change it.'
-                    : protocol === 'rdp'
-                      ? 'Optional. Handed to the RDP app when it opens; otherwise it asks.'
-                      : protocol === 'vnc'
-                        ? 'Optional. Sent when the server asks for it; otherwise you are asked.'
-                        : 'Leave blank to be asked when connecting.'
-              }
             >
               <div className="flex gap-2">
                 <div className="relative flex-1">
                   <Input
                     type={showPassword ? 'text' : 'password'}
-                    placeholder={savedHidden ? '••••••••' : 'Password'}
+                    placeholder={savedHidden ? '•••••••• (saved)' : 'Optional'}
                     value={password}
                     autoComplete="off"
                     spellCheck={false}
@@ -339,16 +323,12 @@ export function HostEditor() {
               )}
             </Field>
           )}
-          {ssh && host.authMethod === 'agent' && (
-            <div className={cn('col-span-6 rounded-md px-3 py-2 text-xs', hasAgent ? 'bg-muted/50 text-muted-foreground' : 'bg-warning/10 text-warning')}>
-              {hasAgent
-                ? 'Keys loaded in your running SSH agent (ssh-add -l) are offered to the server.'
-                : 'No SSH agent was detected (SSH_AUTH_SOCK is not set). Agent authentication will fail until one is running.'}
-            </div>
+          {ssh && host.authMethod === 'agent' && !hasAgent && (
+            <div className="col-span-6 rounded-md bg-warning/10 px-3 py-2 text-xs text-warning">No SSH agent is running.</div>
           )}
           {ssh && (
             <>
-              <Field label="Startup command" className="col-span-6" hint="Optional. Typed into the shell right after connecting.">
+              <Field label="Startup command" className="col-span-6">
                 <Textarea
                   rows={2}
                   className="font-mono text-[12px]"
@@ -357,30 +337,16 @@ export function HostEditor() {
                   onChange={(e) => set({ startupCommand: e.target.value })}
                 />
               </Field>
-              <div className="col-span-6 flex items-start justify-between gap-4 rounded-md border px-3 py-2.5">
-                <div className="flex flex-col gap-0.5">
-                  <Label htmlFor="forward-keys">Forward my SSH keys</Label>
-                  <span className="text-xs text-muted-foreground">
-                    Lets git and ssh on this server log in with your keychain's keys, e.g. to pull a private repo. Keys never leave Remvyn, and you approve each use.
-                    Applies to new connections, on this device only.
-                  </span>
-                </div>
+              <div className="col-span-6 flex items-center justify-between gap-4 rounded-md border px-3 py-2.5">
+                <Label htmlFor="forward-keys">Forward my SSH keys</Label>
                 <Switch id="forward-keys" checked={forward} onCheckedChange={setForward} />
               </div>
               <div className="col-span-6 flex flex-col gap-2 rounded-md border px-3 py-2.5">
-                <div className="flex items-start justify-between gap-4">
-                  <div className="flex flex-col gap-0.5">
-                    <Label htmlFor="allow-agents">Allow AI agents</Label>
-                    <span className="text-xs text-muted-foreground">
-                      Claude Code, Codex and other AI tools can run commands and edit files here through Remvyn, without seeing your credentials.
-                      {!agentsOn && agent && (
-                        <>
-                          {' '}
-                          <span className="text-warning">AI agents are turned off overall; switch them on in the AI agents page too.</span>
-                        </>
-                      )}
-                    </span>
-                  </div>
+                <div className="flex items-center justify-between gap-4">
+                  <Label htmlFor="allow-agents">
+                    Allow AI agents
+                    {!agentsOn && agent && <span className="font-normal text-warning"> · off in AI agents</span>}
+                  </Label>
                   <Switch id="allow-agents" checked={!!agent} onCheckedChange={(on) => setAgent(on ? 'ask' : '')} />
                 </div>
                 {agent && (

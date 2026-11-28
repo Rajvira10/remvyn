@@ -22,7 +22,7 @@ export function UpdatesSection({ form, apply }: { form: Settings; apply: (patch:
   }
 
   return (
-    <Section title="Updates" description="New versions come from the Remvyn releases on GitHub.">
+    <Section title="Updates">
       <Field
         label={`Remvyn ${info?.version ?? ''}`}
         hint={
@@ -43,7 +43,7 @@ export function UpdatesSection({ form, apply }: { form: Settings; apply: (patch:
           </Button>
         </div>
       </Field>
-      <Field label="Check for updates automatically" hint="At startup and every 6 hours. Nothing is installed until you choose to update.">
+      <Field label="Check for updates automatically">
         <Switch checked={form.autoUpdateCheck} onCheckedChange={(autoUpdateCheck) => void apply({ autoUpdateCheck })} />
       </Field>
     </Section>

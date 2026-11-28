@@ -465,10 +465,9 @@ export function SyncSection() {
   return (
     <Section
       title="Sync"
-      description="Keep hosts, keys, passwords, snippets, forwarding rules and known hosts in sync between your computers through a private GitHub repository. Everything is encrypted with your master password first."
     >
       {!sync.appConfigured ? (
-        <Field label="GitHub app" hint="Sync signs in through a GitHub App you register once. It takes about two minutes.">
+        <Field label="GitHub app">
           <Button size="sm" onClick={() => setSetupOpen(true)}>
             Set up…
           </Button>
@@ -480,7 +479,6 @@ export function SyncSection() {
               <CloudIcon className="size-3.5 text-muted-foreground" /> Not syncing
             </span>
           }
-          hint="Sign in with GitHub, choose a private repository, and Remvyn does the rest."
         >
           <Button
             size="sm"
@@ -527,7 +525,6 @@ export function SyncSection() {
             <div className="flex min-w-0 flex-1 flex-col gap-1">
               <span className={label.tone}>{label.text}</span>
               {sync.state === 'error' && <span className="text-muted-foreground">{sync.error}</span>}
-              {sync.state !== 'error' && <span className="text-muted-foreground">Remvyn syncs a few seconds after you change something, every minute, and when you switch back to it.</span>}
             </div>
             {sync.errorCode === 'github_auth' && (
               <Button

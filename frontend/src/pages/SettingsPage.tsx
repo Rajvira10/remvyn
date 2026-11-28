@@ -144,21 +144,19 @@ export function SettingsPage() {
                 </label>
               </div>
             </Field>
-            <Field label="Scrollback" hint="Lines kept in memory per terminal.">
+            <Field label="Scrollback">
               <NumField min={100} max={200000} className="w-28" value={form.scrollback} onCommit={(scrollback) => void apply({ scrollback })} />
             </Field>
-            <Field label="Copy on select" hint="Selected text is copied to the clipboard automatically.">
+            <Field label="Copy on select">
               <Switch checked={form.copyOnSelect} onCheckedChange={(copyOnSelect) => void apply({ copyOnSelect })} />
             </Field>
             <Field
               label="Keep sessions alive on the server"
-              hint="Runs SSH shells inside tmux (if the server has it), so a dropped connection doesn't end them. Remvyn reconnects by itself, and can resume sessions after a restart. Closing a tab ends its session."
             >
               <Switch checked={form.persistentSessions} onCheckedChange={(persistentSessions) => void apply({ persistentSessions })} />
             </Field>
             <Field
               label="Command suggestions"
-              hint="Shows a past command in faint text as you type; → or End accepts it, Shift+Delete forgets it. Ctrl+Space lists the folder contents for the word you're on, or more past commands (press again to switch). Tab is always the shell's own completion. History is kept per host, encrypted, and also read from the server's shell history."
             >
               <div className="flex items-center gap-3">
                 <Button variant="outline" size="sm" onClick={() => setConfirmClearHistory(true)}>
@@ -173,13 +171,13 @@ export function SettingsPage() {
           </Section>
 
           <Section title="Connection">
-            <Field label="Connect timeout" hint="Applies to new connections.">
+            <Field label="Connect timeout">
               <div className="flex items-center gap-2">
                 <NumField min={3} max={300} className="w-20" value={form.connectTimeout} onCommit={(connectTimeout) => void apply({ connectTimeout })} />
                 <span className="text-xs text-muted-foreground">sec</span>
               </div>
             </Field>
-            <Field label="Keepalive interval" hint="Sends a keepalive and drops dead connections after 3 missed replies. 0 disables it.">
+            <Field label="Keepalive interval">
               <div className="flex items-center gap-2">
                 <NumField min={0} max={3600} className="w-20" value={form.keepaliveSeconds} onCommit={(keepaliveSeconds) => void apply({ keepaliveSeconds })} />
                 <span className="text-xs text-muted-foreground">sec</span>
@@ -190,14 +188,14 @@ export function SettingsPage() {
             </Field>
           </Section>
 
-          <Section title="Monitoring" description="Background monitoring, history and alerts run while Remvyn is open.">
-            <Field label="Background check interval" hint="How often monitored servers are sampled when you aren’t looking at them.">
+          <Section title="Monitoring">
+            <Field label="Background check interval">
               <div className="flex items-center gap-2">
                 <NumField min={5} max={3600} className="w-20" value={form.monitorIntervalSec} onCommit={(monitorIntervalSec) => void apply({ monitorIntervalSec })} />
                 <span className="text-xs text-muted-foreground">sec</span>
               </div>
             </Field>
-            <Field label="Keep history for" hint="Metrics, uptime results and resolved alerts older than this are deleted.">
+            <Field label="Keep history for">
               <div className="flex items-center gap-2">
                 <NumField min={1} max={365} className="w-20" value={form.metricsRetentionDays} onCommit={(metricsRetentionDays) => void apply({ metricsRetentionDays })} />
                 <span className="text-xs text-muted-foreground">days</span>
@@ -226,7 +224,7 @@ export function SettingsPage() {
                 <FolderOpenIcon /> Open
               </Button>
             </Field>
-            <Field label="Clear all data" hint="Disconnects every session and deletes hosts, keys, snippets, forwarding rules, known hosts and settings.">
+            <Field label="Clear all data">
               <Button variant="destructive" size="sm" onClick={() => setConfirmWipe(true)}>
                 Clear data…
               </Button>

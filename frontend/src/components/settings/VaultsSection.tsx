@@ -119,7 +119,6 @@ export function VaultsSection() {
   return (
     <Section
       title="Vaults"
-      description="Each vault has its own hosts, keys, passwords, snippets and master password, and syncs with its own GitHub repository. One GitHub sign-in works for all of them."
     >
       {vaults.map((v) => (
         <Field
@@ -153,7 +152,7 @@ export function VaultsSection() {
           </div>
         </Field>
       ))}
-      <Field label="New vault" hint="Starts empty. Pick its own repository in Sync below; you stay signed in to GitHub.">
+      <Field label="New vault">
         <Button size="sm" onClick={() => setCreating(true)} disabled={busy}>
           <PlusIcon /> New vault…
         </Button>

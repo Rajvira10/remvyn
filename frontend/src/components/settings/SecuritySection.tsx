@@ -131,11 +131,7 @@ export function SecuritySection({ form, apply }: { form: Settings; apply: (patch
             {protectedVault ? <ShieldCheckIcon className="size-3.5 text-success" /> : null}
           </span>
         }
-        hint={
-          protectedVault
-            ? 'Required when Remvyn starts and after it locks.'
-            : 'Not set. Anyone who can use this computer can open Remvyn and read your saved passwords.'
-        }
+        hint={protectedVault ? undefined : 'Not set'}
       >
         {protectedVault ? (
           <div className="flex gap-2">
@@ -158,7 +154,7 @@ export function SecuritySection({ form, apply }: { form: Settings; apply: (patch
       </Field>
       {protectedVault && (
         <>
-          <Field label="Auto-lock" hint="Lock Remvyn when you haven’t used it for a while. Open terminals keep running.">
+          <Field label="Auto-lock">
             <Select value={String(form.autoLockMinutes)} onValueChange={(v) => void apply({ autoLockMinutes: Number(v) })}>
               <SelectTrigger className="w-40">
                 <SelectValue />
@@ -172,29 +168,13 @@ export function SecuritySection({ form, apply }: { form: Settings; apply: (patch
               </SelectContent>
             </Select>
           </Field>
-          <Field label="Lock now" hint={<span>Or press <Kbd>{appKey}L</Kbd> anywhere.</span>}>
+          <Field label="Lock now" hint={<Kbd>{appKey}L</Kbd>}>
             <Button variant="outline" size="sm" onClick={() => void api.lock()}>
               <LockIcon /> Lock
             </Button>
           </Field>
         </>
       )}
-      <div className="flex gap-3 px-4 py-3 text-xs leading-relaxed text-muted-foreground">
-        <LockIcon className="mt-0.5 size-4 shrink-0 text-success" />
-        <div className="flex flex-col gap-2">
-          <p>
-            Passwords, private keys and key passphrases are encrypted with AES-256-GCM before being written to the local database.{' '}
-            {protectedVault
-              ? 'The encryption key is itself encrypted with a key derived from your master password (Argon2id), and is only in memory while Remvyn is unlocked.'
-              : 'The encryption key is stored in a separate file readable only by your user account.'}{' '}
-            Host names and other non-secret details are not encrypted.
-          </p>
-          <p>
-            Server host keys are verified on every connection. New servers require you to confirm their fingerprint, and a changed key is flagged as a possible
-            man-in-the-middle attack.
-          </p>
-        </div>
-      </div>
       <PasswordDialog mode={mode} onClose={() => setMode(null)} />
     </Section>
   )
