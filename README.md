@@ -182,7 +182,7 @@ Remvyn includes an [MCP](https://modelcontextprotocol.io) server, so Claude Code
 AI tool ──MCP (stdio)──▶ remvyn mcp ──unix socket (0600)──▶ Remvyn app ──SSH──▶ your servers
 ```
 
-1. Open **AI agents** in the sidebar, turn on **Allow AI agents**, and switch on the servers agents may use (search finds a server by name, address or user; **On** shows only the ones you've opened). Each server is:
+1. Open **AI agents** in the sidebar, turn on **Allow AI agents**, and switch on the servers agents may use (search finds a server by name, address or user; **On** shows only the ones you've opened). You can also set this while adding or editing a host: **Allow AI agents** in the host editor. Each server is:
    - **Off** (the default): the server is invisible to agents.
    - **Ask first** (what switching it on picks): every action appears in Remvyn with **Deny**, **Allow once** or **Allow for 30 min**. You also get a desktop notification. Unanswered requests are denied after 5 minutes.
    - **Always allow**: actions run without asking.

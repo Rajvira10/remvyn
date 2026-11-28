@@ -9,7 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { api, errorMessage } from '@/lib/api'
-import type { AuthMethod, Host, Protocol } from '@/lib/types'
+import type { AgentMode, AuthMethod, Host, Protocol } from '@/lib/types'
 import { HOST_COLORS, cn } from '@/lib/utils'
 import { useSettings } from '@/stores/settings'
 import { useUI } from '@/stores/ui'
@@ -65,6 +65,9 @@ export function HostEditor() {
   const [busy, setBusy] = useState(false)
   const forwarding = useSettings((s) => (existing ? (s.settings?.forwardKeyHosts ?? []).includes(existing.id) : false))
   const [forward, setForward] = useState(false)
+  const agentMode = useSettings((s) => (existing ? (s.settings?.agentHosts?.[existing.id] ?? '') : ''))
+  const agentsOn = useSettings((s) => !!s.settings?.agentEnabled)
+  const [agent, setAgent] = useState<AgentMode | ''>('')
 
   useEffect(() => {
     if (!open) return
@@ -77,7 +80,8 @@ export function HostEditor() {
     setNewGroup('')
     setGroupChoice(h.groupId || NO_GROUP)
     setForward(forwarding)
-  }, [open, existing, forwarding])
+    setAgent(agentMode)
+  }, [open, existing, forwarding, agentMode])
 
   const set = (patch: Partial<Host>) => setHost((h) => ({ ...h, ...patch }))
   const protocol: Exclude<Protocol, ''> = host.protocol || 'ssh'
@@ -119,6 +123,7 @@ export function HostEditor() {
       const setPw = (!ssh || host.authMethod === 'password') && passwordTouched
       const saved = await api.saveHost({ host: { ...host, groupId }, password: setPw ? password : '', setPassword: setPw })
       if (ssh && forward !== forwarding) useSettings.getState().setLocal(await api.setForwardKeys(saved.id, forward))
+      if (ssh && agent !== agentMode) useSettings.getState().setLocal(await api.setAgentHostMode(saved.id, agent))
       await loadHosts()
       toast.success(existing ? 'Host updated' : 'Host added')
       editHost(null)
@@ -358,6 +363,52 @@ export function HostEditor() {
                   </span>
                 </div>
                 <Switch id="forward-keys" checked={forward} onCheckedChange={setForward} />
+              </div>
+              <div className="col-span-6 flex flex-col gap-2 rounded-md border px-3 py-2.5">
+                <div className="flex items-start justify-between gap-4">
+                  <div className="flex flex-col gap-0.5">
+                    <Label htmlFor="allow-agents">Allow AI agents</Label>
+                    <span className="text-xs text-muted-foreground">
+                      Claude Code, Codex and other AI tools can run commands and edit files here through Remvyn, without seeing your credentials.
+                      {!agentsOn && agent && (
+                        <>
+                          {' '}
+                          <span className="text-warning">AI agents are turned off overall; switch them on in the AI agents page too.</span>
+                        </>
+                      )}
+                    </span>
+                  </div>
+                  <Switch id="allow-agents" checked={!!agent} onCheckedChange={(on) => setAgent(on ? 'ask' : '')} />
+                </div>
+                {agent && (
+                  <div role="radiogroup" aria-label="AI agent access" className="flex self-start rounded-md border p-0.5">
+                    {(
+                      [
+                        { v: 'ask', label: 'Ask first', hint: 'You approve each action' },
+                        { v: 'auto', label: 'Always allow', hint: 'No prompts' },
+                      ] as const
+                    ).map((m) => (
+                      <button
+                        key={m.v}
+                        type="button"
+                        role="radio"
+                        aria-checked={agent === m.v}
+                        title={m.hint}
+                        onClick={() => setAgent(m.v)}
+                        className={cn(
+                          'rounded px-2.5 py-1 text-xs transition-colors',
+                          agent === m.v
+                            ? m.v === 'auto'
+                              ? 'bg-warning/15 font-medium text-warning'
+                              : 'bg-primary/15 font-medium text-primary'
+                            : 'text-muted-foreground hover:text-foreground',
+                        )}
+                      >
+                        {m.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
             </>
           )}
