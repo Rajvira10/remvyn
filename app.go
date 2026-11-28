@@ -25,7 +25,7 @@ import (
 )
 
 // Version is the application version.
-const Version = "2.8.1"
+const Version = "2.8.2"
 
 // The public GitHub App used for "Sign in with GitHub" sync. Override at
 // build time:
