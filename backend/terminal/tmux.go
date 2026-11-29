@@ -32,7 +32,6 @@ var tmuxSetup = strings.Join([]string{
 	"set -g prefix None",
 	"set -g prefix2 None",
 	"set -g escape-time 10",
-	"set -g history-limit 10000",
 	"set -g default-terminal screen-256color",
 	"set -g terminal-overrides 'xterm*:smcup@:rmcup@:Tc'",
 	"set-environment -g COLORTERM truecolor",
@@ -68,7 +67,15 @@ type Persist struct {
 	// Restore replays the session's scrollback before attaching, for a
 	// terminal that starts out empty.
 	Restore bool
+	// History is how many lines the session keeps, at least MinHistory.
+	// It is fixed when the session is created.
+	History int
 }
+
+// MinHistory is the fewest lines a session keeps. The mouse wheel scrolls
+// tmux's history, so a smaller limit cuts off long output such as cat or
+// tail of a log.
+const MinHistory = 50000
 
 // tmuxState is what the probe learned about the server.
 type tmuxState struct {
@@ -165,8 +172,10 @@ func agentLink(key string) string { return "$HOME/.ssh/remvyn-agent-" + key + ".
 
 // attachCommand creates the session if needed and attaches to it. With
 // forward, a new session's shell uses the agent link.
-func attachCommand(key string, cols, rows int, forward bool) string {
-	cmd := tmuxBin + " " + tmuxSetup + ` \; new-session -A -s ` + sessionName(key) +
+func attachCommand(key string, cols, rows, history int, forward bool) string {
+	// history-limit applies to panes created after it is set.
+	cmd := tmuxBin + " " + tmuxSetup + ` \; set -g history-limit ` + strconv.Itoa(max(history, MinHistory)) +
+		` \; new-session -A -s ` + sessionName(key) +
 		" -x " + strconv.Itoa(cols) + " -y " + strconv.Itoa(rows)
 	if !forward {
 		return cmd

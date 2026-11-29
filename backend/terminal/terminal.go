@@ -134,7 +134,7 @@ func (m *Manager) Start(id string, client *sshconn.Client, info models.SessionIn
 			info.Detached = st.lookup(p.Key)
 			info.Persistent = true
 			info.Resumed = st.exists
-			command = attachCommand(p.Key, cols, rows, o.ForwardAgent)
+			command = attachCommand(p.Key, cols, rows, p.History, o.ForwardAgent)
 			if st.exists {
 				startup = ""
 				if p.Restore && st.history > 0 {

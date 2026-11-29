@@ -427,7 +427,7 @@ func (c *Core) OpenTerminal(id, hostID string, opts models.ConnectOptions) (mode
 		StartedAt: time.Now().UnixMilli()}
 	so := terminal.StartOptions{Startup: h.StartupCommand}
 	if c.Settings().PersistentSessions && opts.PersistKey != "" {
-		so.Persist = &terminal.Persist{Key: opts.PersistKey, Restore: opts.Restore}
+		so.Persist = &terminal.Persist{Key: opts.PersistKey, Restore: opts.Restore, History: c.Settings().Scrollback}
 	}
 	if c.forwardsKeys(h.ID) {
 		ag := c.keyAgent(h, "terminal")
