@@ -49,6 +49,12 @@ const RESERVED = ['app+t', 'app+w', 'app+k', 'app+f', 'app+,', 'app+[', 'app+]',
   'app+alt+[', 'app+alt+]', 'app+=', 'app+-', 'app+l', 'app+d', 'app+alt+d', 'app+alt+t',
   'app+alt+arrowleft', 'app+alt+arrowright', 'app+alt+arrowup', 'app+alt+arrowdown', 'app+shift+b']
 
+/** Width of the terminal's scrollbar in pixels (xterm's default is 14). */
+const SCROLLBAR_WIDTH = 5
+
+/** Hides the border xterm draws beside the overview ruler (the scrollbar). */
+const withThinScrollbar = (t: ITheme): ITheme => ({ ...t, overviewRulerBorder: 'transparent' })
+
 /** Seconds to wait before each automatic reconnect after a drop. */
 const RETRY_DELAYS = [1, 2, 4, 8, 15, 30]
 
@@ -115,7 +121,9 @@ export function TerminalView({ tab, visible, rect, focused = true, split = false
       cursorStyle: s?.cursorStyle ?? 'block',
       cursorBlink: s?.cursorBlink ?? true,
       scrollback: s?.scrollback ?? 10000,
-      theme: terminalTheme(s?.terminalTheme ?? 'flux').theme,
+      theme: withThinScrollbar(terminalTheme(s?.terminalTheme ?? 'flux').theme),
+      // A thin scrollbar; its width is the overview ruler's.
+      overviewRuler: { width: SCROLLBAR_WIDTH },
       allowProposedApi: true,
       macOptionIsMeta: true,
       rightClickSelectsWord: true,
@@ -287,7 +295,7 @@ export function TerminalView({ tab, visible, rect, focused = true, split = false
   // Color scheme, including a temporary preview from the style picker.
   useEffect(() => {
     const term = termRef.current
-    if (term && settings) term.options.theme = preview ?? terminalTheme(settings.terminalTheme).theme
+    if (term && settings) term.options.theme = withThinScrollbar(preview ?? terminalTheme(settings.terminalTheme).theme)
   }, [settings, preview])
 
   // Refit when the tab becomes visible, and focus the active pane.

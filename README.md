@@ -23,7 +23,7 @@ Built with Wails v2, Go, React, TypeScript, xterm.js, and SQLite.
 - **Remote desktops (RDP and VNC)**: save Windows (RDP) and VNC hosts next to your SSH servers, optionally tunnelled through a saved SSH host. See [Remote desktops](#remote-desktops-rdp-and-vnc).
 - **Terminal**:
   - Tabbed xterm.js sessions (WebGL renderer) with a real PTY (`xterm-256color`, truecolor, Unicode 11) and live resize.
-  - Copy and paste, find in scrollback, clickable links, 39 color schemes, and configurable font, cursor and scrollback. The palette button in the terminal toolbar switches scheme (with live preview on hover), text size and cursor without opening Settings.
+  - Copy and paste, find in scrollback, a thin scrollbar, clickable links, 39 color schemes, and configurable font, cursor and scrollback. The palette button in the terminal toolbar switches scheme (with live preview on hover), text size and cursor without opening Settings.
   - Right-click a tab for Reconnect, Duplicate tab, Open SFTP / Open terminal, Rename tab, Copy address and Edit host, and to close it, the other tabs, the tabs to its right or left, the disconnected ones, or all of them (asking first when any are connected). Middle-click closes a tab.
   - Local terminal tabs: a shell on this computer (your login shell on macOS and Linux; PowerShell, or cmd, on Windows) from the ⌘T palette, the title bar or ⌘⌥T.
   - Split panes: split any terminal tab right (⌘D) or down (⌘⌥D) as often as you like. Each pane is its own session to the same host (or another local shell), with a draggable divider; ⌘⌥ + arrow keys move between panes, and ⌘W closes the focused pane.
