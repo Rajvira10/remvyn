@@ -2,7 +2,7 @@
 # Binary package built from the GitHub release tarball.
 #   makepkg -si
 pkgname=remvyn-bin
-pkgver=2.8.3
+pkgver=2.8.4
 pkgrel=1
 pkgdesc="SSH client with server monitoring and end-to-end encrypted sync"
 arch=('x86_64')
@@ -14,7 +14,7 @@ provides=('remvyn')
 conflicts=('remvyn')
 options=('!strip' '!debug')
 source=("Remvyn-$pkgver-linux-x86_64.tar.gz::$url/releases/download/v$pkgver/Remvyn-$pkgver-linux-x86_64.tar.gz")
-sha256sums=('4a396ce597911f75f4755272f6dc7a2bf00566620a1b1d333edb214dc8720667')
+sha256sums=('68f2d0223368dd31403e473b80cd98374abada7bb5a04fd89ffa5dd5ac593a73')
 
 package() {
   cd "Remvyn-$pkgver-linux-x86_64"
