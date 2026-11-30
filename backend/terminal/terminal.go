@@ -3,11 +3,13 @@
 package terminal
 
 import (
+	"bytes"
 	"context"
 	"encoding/base64"
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"regexp"
 	"strings"
 	"sync"
@@ -37,8 +39,6 @@ func ValidID(id string) bool { return validID.MatchString(id) }
 type session struct {
 	info   models.SessionInfo
 	client *sshconn.Client // nil for local shells
-	// persist is the server-side session key when the shell runs in tmux.
-	persist string
 	// dir reports a local shell's working directory.
 	dir    func() string
 	stdin  io.Writer
@@ -89,8 +89,6 @@ func (m *Manager) ClientForHost(hostID string) *sshconn.Client {
 type StartOptions struct {
 	// Startup is typed into a new shell.
 	Startup string
-	// Persist runs the shell in a tmux session that survives disconnects.
-	Persist *Persist
 	// ForwardAgent asks the server for agent forwarding; the caller must
 	// already serve an agent on the client.
 	ForwardAgent bool
@@ -101,12 +99,7 @@ type StartOptions struct {
 // Start opens a PTY shell on client. The caller must already be subscribed to
 // DataEvent(id) so the login banner is not missed. The manager takes
 // ownership of client and closes it when the session ends.
-//
-// With a persist key, the shell runs in a tmux session on the server that
-// survives disconnects, if the server has tmux; the returned info says
-// whether it does. The startup command only runs in a new session.
 func (m *Manager) Start(id string, client *sshconn.Client, info models.SessionInfo, cols, rows int, o StartOptions) (models.SessionInfo, error) {
-	p, startup := o.Persist, o.Startup
 	if o.OnEnd != nil {
 		o.OnEnd = sync.OnceFunc(o.OnEnd)
 		defer func() {
@@ -124,27 +117,6 @@ func (m *Manager) Start(id string, client *sshconn.Client, info models.SessionIn
 	}
 	if rows <= 0 {
 		rows = 24
-	}
-	var history string
-	command := ""
-	if p != nil && ValidID(p.Key) {
-		ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
-		st := probeTmux(ctx, client)
-		if st.ok {
-			info.Detached = st.lookup(p.Key)
-			info.Persistent = true
-			info.Resumed = st.exists
-			command = attachCommand(p.Key, cols, rows, p.History, o.ForwardAgent)
-			if st.exists {
-				startup = ""
-				if p.Restore && st.history > 0 {
-					history = captureHistory(ctx, client, p.Key, 5000)
-				}
-			}
-		} else {
-			info.PersistNote = st.note
-		}
-		cancel()
 	}
 	sess, err := client.NewSession()
 	if err != nil {
@@ -187,12 +159,7 @@ func (m *Manager) Start(id string, client *sshconn.Client, info models.SessionIn
 		client.Close()
 		return info, err
 	}
-	if command != "" {
-		err = sess.Start(command)
-	} else {
-		err = sess.Shell()
-	}
-	if err != nil {
+	if err := sess.Shell(); err != nil {
 		sess.Close()
 		client.Close()
 		return info, fmt.Errorf("start shell: %w", err)
@@ -209,16 +176,9 @@ func (m *Manager) Start(id string, client *sshconn.Client, info models.SessionIn
 			}
 		},
 	}
-	if info.Persistent {
-		s.persist = p.Key
-	}
 	if err := m.add(id, s); err != nil {
 		s.close()
 		return info, err
-	}
-	if history != "" {
-		// Push the replayed lines into scrollback before tmux redraws the screen.
-		m.emit(DataEvent(id), base64.StdEncoding.EncodeToString([]byte(history+strings.Repeat("\r\n", rows))))
 	}
 
 	var pumps sync.WaitGroup
@@ -248,8 +208,8 @@ func (m *Manager) Start(id string, client *sshconn.Client, info models.SessionIn
 		m.emit(ExitEvent(id), exit)
 	}()
 
-	if startup != "" {
-		_ = m.Write(id, startup+"\n")
+	if o.Startup != "" {
+		_ = m.Write(id, o.Startup+"\n")
 	}
 	return info, nil
 }
@@ -354,23 +314,7 @@ func (m *Manager) Resize(id string, cols, rows int) error {
 	return s.resize(cols, rows)
 }
 
-// End closes a session and, if it runs in tmux, ends the server-side session
-// too, so it doesn't linger. The exit event still fires.
-func (m *Manager) End(id string) {
-	m.mu.Lock()
-	s, ok := m.sessions[id]
-	m.mu.Unlock()
-	if !ok {
-		return
-	}
-	if s.persist != "" {
-		_ = KillServerSession(s.client, s.persist)
-	}
-	s.close()
-}
-
-// Close ends a session; a tmux session on the server keeps running, so the
-// next connection can resume it. The exit event still fires.
+// Close ends a session. The exit event still fires.
 func (m *Manager) Close(id string) {
 	m.mu.Lock()
 	s, ok := m.sessions[id]
@@ -402,4 +346,51 @@ func (m *Manager) List() []models.SessionInfo {
 		out = append(out, s.info)
 	}
 	return out
+}
+
+// runOutput runs cmd on the server and returns its stdout.
+func runOutput(ctx context.Context, client *sshconn.Client, cmd string) (string, error) {
+	sess, err := client.NewSession()
+	if err != nil {
+		return "", err
+	}
+	defer sess.Close()
+	var out bytes.Buffer
+	sess.Stdout = &out
+	done := make(chan error, 1)
+	go func() { done <- sess.Run(cmd) }()
+	select {
+	case err := <-done:
+		return out.String(), err
+	case <-ctx.Done():
+		return out.String(), ctx.Err()
+	}
+}
+
+// WorkingDir returns where a session's shell is. Local shells report their
+// current directory; for SSH shells only the home directory is known, and
+// Exact is false.
+func (m *Manager) WorkingDir(id string) (models.ShellDir, error) {
+	s, err := m.get(id)
+	if err != nil {
+		return models.ShellDir{}, err
+	}
+	if s.client == nil {
+		home, _ := os.UserHomeDir()
+		d := models.ShellDir{Home: home, Path: home}
+		if s.dir != nil {
+			if p := s.dir(); p != "" {
+				d.Path, d.Exact = p, true
+			}
+		}
+		return d, nil
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	out, err := runOutput(ctx, s.client, `printf '%s\n' "$HOME"`)
+	if err != nil && out == "" {
+		return models.ShellDir{}, err
+	}
+	home := strings.TrimRight(out, "\n")
+	return models.ShellDir{Home: home, Path: home}, nil
 }

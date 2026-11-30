@@ -92,7 +92,7 @@ export function ConnectOverlay({
   )
 }
 
-/** Shown while a persistent session reconnects by itself after a drop. */
+/** Shown while a dropped connection reconnects by itself. */
 function Reconnecting({ tab, onCancel }: { tab: Tab; onCancel: () => void }) {
   const { reconnect, update, closePane } = useSessions()
   const [now, setNow] = useState(() => Date.now())

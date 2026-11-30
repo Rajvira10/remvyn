@@ -5,7 +5,7 @@ import { Unicode11Addon } from '@xterm/addon-unicode11'
 import { WebLinksAddon } from '@xterm/addon-web-links'
 import { WebglAddon } from '@xterm/addon-webgl'
 import { Terminal, type ITheme } from '@xterm/xterm'
-import { ActivityIcon, ChevronDownIcon, ChevronUpIcon, CodeIcon, Columns2Icon, FolderIcon, HistoryIcon, InfinityIcon, RadioTowerIcon, RotateCwIcon, Rows2Icon, SearchIcon, XIcon } from 'lucide-react'
+import { ActivityIcon, ChevronDownIcon, ChevronUpIcon, CodeIcon, Columns2Icon, FolderIcon, RadioTowerIcon, RotateCwIcon, Rows2Icon, SearchIcon, XIcon } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { BrowserOpenURL } from '../../../wailsjs/runtime/runtime'
@@ -26,9 +26,9 @@ import {
 import { Tooltip } from '@/components/ui/tooltip'
 import { matchesCombo } from '@/hooks/useHotkeys'
 import { api, copyText, errorCode, errorMessage, events, onEvent, readClipboard } from '@/lib/api'
-import type { ServerSession, SessionExit } from '@/lib/types'
+import type { SessionExit } from '@/lib/types'
 import { terminalTheme } from '@/lib/terminalThemes'
-import { appKey, cn, isMac, relativeTime, uid } from '@/lib/utils'
+import { appKey, cn, isMac, uid } from '@/lib/utils'
 import { listCommands, suggestCommand, useCommandHistory } from '@/stores/history'
 import { isLocked } from '@/stores/lock'
 import { broadcastTargets, isBroadcasting, useSessions, type Rect, type Tab } from '@/stores/sessions'
@@ -51,16 +51,6 @@ const RESERVED = ['app+t', 'app+w', 'app+k', 'app+f', 'app+,', 'app+[', 'app+]',
 
 /** Seconds to wait before each automatic reconnect after a drop. */
 const RETRY_DELAYS = [1, 2, 4, 8, 15, 30]
-
-// Keys Remvyn's tmux binds for the mouse wheel (see tmuxSetup in
-// backend/terminal/tmux.go): scroll tmux's history or, in nano and vim,
-// press the arrow keys; the last leaves the history before typing.
-const WHEEL_UP = '\x1b[990~'
-const WHEEL_DOWN = '\x1b[991~'
-const SCROLL_EXIT = '\x1b[992~'
-
-/** Hosts already told that tmux is missing, so the hint shows once per run. */
-const tmuxHinted = new Set<string>()
 
 /**
  * One terminal session (SSH or local). In a split tab, rect places it within
@@ -100,23 +90,9 @@ export function TerminalView({ tab, visible, rect, focused = true, split = false
 
   const activeRef = useRef(active)
   activeRef.current = active
-  const persistentRef = useRef(false)
-  persistentRef.current = !!tab.persistent && tab.state === 'connected'
-  // True once the wheel may have opened tmux's history.
-  const scrolledRef = useRef(false)
   // When the user last typed or pasted, to tell their input from the
   // terminal's own replies (which must not be broadcast).
   const typedAt = useRef(0)
-
-  /**
-   * The key that closes tmux's history if the wheel opened it, to send in
-   * the same write as what follows (separate writes may arrive out of order).
-   */
-  const leaveHistory = () => {
-    if (!scrolledRef.current) return ''
-    scrolledRef.current = false
-    return SCROLL_EXIT
-  }
 
   const send = (data: string) => {
     if (connectedRef.current) void api.writeTerminal(sidRef.current, data).catch(() => {})
@@ -124,7 +100,7 @@ export function TerminalView({ tab, visible, rect, focused = true, split = false
 
   /** Sends what the user typed, to every terminal in the broadcast too. */
   const input = (data: string) => {
-    send(leaveHistory() + data)
+    send(data)
     if (!activeRef.current || Date.now() - typedAt.current > 250) return
     const s = useSessions.getState()
     for (const t of broadcastTargets(s.tabs, s.broadcastAll, tab.key)) void api.writeTerminal(t.sessionId, data).catch(() => {})
@@ -234,20 +210,6 @@ export function TerminalView({ tab, visible, rect, focused = true, split = false
     const markTyped = () => (typedAt.current = Date.now())
     containerRef.current!.addEventListener('input', markTyped, true)
     containerRef.current!.addEventListener('paste', markTyped, true)
-    // In tmux the terminal's own scrollback misses lines tmux skipped
-    // drawing, so the wheel scrolls tmux's history (or a program in it).
-    let wheelRest = 0
-    term.attachCustomWheelEventHandler((e) => {
-      if (!persistentRef.current || e.shiftKey || isLocked()) return true
-      const cell = (term.options.fontSize ?? 13) * (term.options.lineHeight ?? 1)
-      wheelRest += e.deltaMode === WheelEvent.DOM_DELTA_LINE ? e.deltaY : e.deltaMode === WheelEvent.DOM_DELTA_PAGE ? e.deltaY * term.rows : e.deltaY / cell
-      const lines = Math.trunc(wheelRest)
-      wheelRest -= lines
-      if (lines < 0) scrolledRef.current = true
-      if (lines) send((lines < 0 ? WHEEL_UP : WHEEL_DOWN).repeat(Math.min(Math.abs(lines), term.rows)))
-      e.preventDefault()
-      return false
-    })
     term.onData((d) => {
       ghost.input(d)
       // A command may change directory.
@@ -349,16 +311,14 @@ export function TerminalView({ tab, visible, rect, focused = true, split = false
     const sid = tab.sessionId
     sidRef.current = sid
     connectedRef.current = false
-    const restore = !!tab.restore
-    if (restore) term.reset()
-    else if (tab.attempt > 0 && !tab.retries) term.write('\r\n\x1b[2m── reconnecting ──\x1b[0m\r\n')
+    if (tab.attempt > 0 && !tab.retries) term.write('\r\n\x1b[2m── reconnecting ──\x1b[0m\r\n')
 
     const offData = onEvent<string>(events.termData(sid), (b64) => term.write(decode(b64)))
     const offExit = onEvent<SessionExit>(events.termExit(sid), (x) => {
       connectedRef.current = false
       const t = useSessions.getState().tabs.find((y) => y.key === tab.key)
-      // A dropped connection to a persistent session reconnects by itself.
-      if (t?.persistent && x.error) {
+      // A dropped connection reconnects by itself, to a new shell.
+      if (t && !local && x.error) {
         term.write('\r\n\x1b[2m── connection lost ──\x1b[0m\r\n')
         update(tab.key, { state: 'closed', exitCode: x.exitCode, error: x.error, retries: 0 })
         return
@@ -380,30 +340,12 @@ export function TerminalView({ tab, visible, rect, focused = true, split = false
       passphrase: creds?.passphrase ?? '',
       cols: term.cols,
       rows: term.rows,
-      persistKey: local ? undefined : (tab.persist ?? tab.key),
-      restore,
     }
     ;(local ? api.openLocalTerminal(sid, opts) : api.openTerminal(sid, tab.hostId, opts))
       .then((info) => {
         if (sidRef.current !== sid) return
         connectedRef.current = true
-        // Offer earlier sessions in a brand-new tab, leaving out ones this app has open.
-        const open = new Set(useSessions.getState().tabs.map((t) => t.persist ?? t.key))
-        const detached = tab.attempt === 0 && !restore ? (info.detached ?? []).filter((d) => !open.has(d.key)) : []
-        update(tab.key, {
-          state: 'connected',
-          remote: info.remote,
-          persistent: info.persistent,
-          restore: undefined,
-          retries: undefined,
-          detached: detached.length ? detached : undefined,
-        })
-        if (info.persistNote && !tmuxHinted.has(tab.hostId)) {
-          tmuxHinted.add(tab.hostId)
-          toast(info.persistNote === 'tmux_old' ? `${tab.title} has an old tmux` : `${tab.title} doesn't have tmux`, {
-            description: `Install tmux 3.0 or later on the server so its sessions survive disconnects. Until then, a dropped connection ends the shell.`,
-          })
-        }
+        update(tab.key, { state: 'connected', remote: info.remote, retries: undefined })
         ghostRef.current?.reset(true)
         dirHint.current = ''
         dirCache.current.clear()
@@ -456,17 +398,6 @@ export function TerminalView({ tab, visible, rect, focused = true, split = false
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab.retries, tab.state])
-
-  const resume = (d: ServerSession) => useSessions.getState().resume(tab.key, d.key)
-
-  const endDetached = async () => {
-    const list = tab.detached ?? []
-    update(tab.key, { detached: undefined })
-    const results = await Promise.allSettled(list.map((d) => api.endServerSession(tab.hostId, d.key)))
-    const failed = results.filter((r) => r.status === 'rejected').length
-    if (failed) toast.error(`Couldn't end ${failed} session${failed > 1 ? 's' : ''}`)
-    else toast.success(`Ended ${list.length} session${list.length > 1 ? 's' : ''} on ${tab.title}`)
-  }
 
   const toggleBroadcast = () => {
     const s = useSessions.getState()
@@ -547,11 +478,6 @@ export function TerminalView({ tab, visible, rect, focused = true, split = false
         <span className="size-2 rounded-full" style={{ background: tab.state === 'connected' ? 'var(--success)' : tab.state === 'error' ? 'var(--danger)' : 'var(--muted-foreground)' }} />
         <span className="shrink-0 font-medium whitespace-nowrap">{tab.title}</span>
         <span className="min-w-0 truncate font-mono text-muted-foreground">{tab.remote}</span>
-        {tab.persistent && (
-          <Tooltip content="Persistent: runs in tmux on the server, keeps running if the connection drops, and Remvyn reconnects to it">
-            <InfinityIcon className="size-3.5 shrink-0 text-muted-foreground" aria-label="Persistent session" />
-          </Tooltip>
-        )}
         {broadcasting && (
           <span className="flex shrink-0 items-center gap-1 rounded bg-warning/15 px-1.5 py-0.5 text-[10.5px] font-medium text-warning" title="Typing here goes to every broadcasting terminal">
             <RadioTowerIcon className="size-3" /> {!split && 'Broadcasting'}
@@ -655,40 +581,6 @@ export function TerminalView({ tab, visible, rect, focused = true, split = false
           )}
         </div>
       </div>
-      {tab.detached && tab.detached.length > 0 && (
-        <div className="flex h-9 shrink-0 items-center gap-2 border-b bg-info/10 px-3 text-xs">
-          <HistoryIcon className="size-3.5 shrink-0 text-info" />
-          <span className="truncate">
-            {tab.detached.length === 1 ? 'An earlier session is' : `${tab.detached.length} earlier sessions are`} still running on this server.
-          </span>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="outline" size="xs">
-                Resume <ChevronDownIcon />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" className="w-80">
-              <DropdownMenuLabel>Resume in this tab</DropdownMenuLabel>
-              {tab.detached.map((d) => (
-                <DropdownMenuItem key={d.key} onSelect={() => resume(d)} className="flex-col items-start gap-0">
-                  <span>
-                    <span className="font-mono">{d.command || 'shell'}</span>
-                    <span className="text-muted-foreground"> · active {relativeTime(d.lastActive)}</span>
-                  </span>
-                  <span className="w-full truncate font-mono text-[11px] text-muted-foreground">{d.path}</span>
-                </DropdownMenuItem>
-              ))}
-              <DropdownMenuSeparator />
-              <DropdownMenuItem variant="destructive" onSelect={() => void endDetached()}>
-                End {tab.detached.length === 1 ? 'it' : `all ${tab.detached.length}`}
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-          <Button variant="ghost" size="icon-xs" className="ml-auto" aria-label="Dismiss" onClick={() => update(tab.key, { detached: undefined })}>
-            <XIcon />
-          </Button>
-        </div>
-      )}
       {searchOpen && (
         <div className="flex h-9 shrink-0 items-center gap-1 border-b bg-muted/30 px-3">
           <SearchIcon className="size-3.5 text-muted-foreground" />

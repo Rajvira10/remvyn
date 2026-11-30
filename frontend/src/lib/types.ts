@@ -120,10 +120,6 @@ export interface ConnectOptions {
   passphrase: string
   cols: number
   rows: number
-  /** Server-side session to create or resume (persistent sessions). */
-  persistKey?: string
-  /** Replay a resumed session's scrollback into an empty terminal. */
-  restore?: boolean
 }
 
 /** An open RDP or VNC session. */
@@ -160,15 +156,8 @@ export interface SessionInfo {
   title: string
   remote: string
   startedAt: number
-  /** The shell runs in tmux on the server and survives disconnects. */
-  persistent: boolean
-  /** That tmux session already existed. */
-  resumed: boolean
-  persistNote?: 'tmux_missing' | 'tmux_old'
   /** The server accepted forwarding of the keychain's keys. */
   agentForwarding: boolean
-  /** Other Remvyn sessions on the server nobody is attached to. */
-  detached: ServerSession[] | null
 }
 
 /** A server asking to sign with a keychain key over agent forwarding. */
@@ -186,16 +175,6 @@ export interface KeyUseRequest {
   local: boolean
   createdAt: number
   expiresAt: number
-}
-
-/** A persistent terminal session running on a server. */
-export interface ServerSession {
-  key: string
-  attached: boolean
-  lastActive: number
-  history: number
-  command: string
-  path: string
 }
 
 export interface SessionExit {
@@ -284,7 +263,6 @@ export interface Settings {
   cursorBlink: boolean
   scrollback: number
   copyOnSelect: boolean
-  persistentSessions: boolean
   keepaliveSeconds: number
   connectTimeout: number
   showHiddenFiles: boolean

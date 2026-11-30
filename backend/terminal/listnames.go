@@ -31,8 +31,8 @@ var ErrNoDir = errors.New("that folder doesn't exist or can't be opened")
 const listMarker = "\x1e"
 
 // listFunc prints the entries of folder $1, one per line, folders (and links
-// to folders) with a trailing /. A relative $1 is taken from the tmux pane $3
-// if given, else folder $2 if given, else the home folder. It uses only sh
+// to folders) with a trailing /. A relative $1 is taken from folder $2 if
+// given, else the home folder. It uses only sh
 // builtins, so it works on BusyBox too, and runs in a subshell so the helper
 // keeps no state.
 var listFunc = `remvyn_ls() (
@@ -43,7 +43,6 @@ var listFunc = `remvyn_ls() (
   *)
     b=$2
     case $b in "~") b=$HOME ;; "~"/*) b=$HOME/${b#??} ;; esac
-    if [ -n "$3" ]; then p=$(tmux -L remvyn display -p -t "$3" '#{pane_current_path}' 2>/dev/null) && [ -n "$p" ] && b=$p; fi
     if [ -n "$b" ]; then cd -- "$b" 2>/dev/null || cd; else cd; fi
     ;;
   esac
@@ -66,10 +65,6 @@ func (m *Manager) ListNames(id, dir, base string) ([]string, error) {
 	if s.client == nil {
 		return listLocal(s, dir, base)
 	}
-	target := ""
-	if s.persist != "" {
-		target = "=" + sessionName(s.persist) + ":"
-	}
 	s.listMu.Lock()
 	defer s.listMu.Unlock()
 	if s.lister == nil {
@@ -79,7 +74,7 @@ func (m *Manager) ListNames(id, dir, base string) ([]string, error) {
 		}
 		s.lister = l
 	}
-	out, err := s.lister.run("remvyn_ls " + quote(dir) + " " + quote(base) + " " + quote(target) + "; printf '" + listMarker + "\\n'\n")
+	out, err := s.lister.run("remvyn_ls " + quote(dir) + " " + quote(base) + "; printf '" + listMarker + "\\n'\n")
 	if err != nil {
 		// Start a fresh helper next time.
 		s.lister.close()

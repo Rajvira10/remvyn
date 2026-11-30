@@ -63,7 +63,7 @@ func TestListFunc(t *testing.T) {
 	}
 	l := &lister{stdin: stdin, out: newReader(stdout)}
 	ask := func(d, base string) ([]string, error) {
-		out, err := l.run("remvyn_ls " + quote(d) + " " + quote(base) + " ''; printf '" + listMarker + "\\n'\n")
+		out, err := l.run("remvyn_ls " + quote(d) + " " + quote(base) + "; printf '" + listMarker + "\\n'\n")
 		if err != nil {
 			t.Fatal(err)
 		}

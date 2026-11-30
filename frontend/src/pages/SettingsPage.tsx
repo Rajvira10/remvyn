@@ -151,11 +151,6 @@ export function SettingsPage() {
               <Switch checked={form.copyOnSelect} onCheckedChange={(copyOnSelect) => void apply({ copyOnSelect })} />
             </Field>
             <Field
-              label="Keep sessions alive on the server"
-            >
-              <Switch checked={form.persistentSessions} onCheckedChange={(persistentSessions) => void apply({ persistentSessions })} />
-            </Field>
-            <Field
               label="Command suggestions"
             >
               <div className="flex items-center gap-3">
